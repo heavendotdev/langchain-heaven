@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "langchain-heaven"
+version = "0.1.0"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+description = "Heaven (heaven.dev) sandbox backend for Deep Agents"
+readme = "README.md"
+requires-python = ">=3.11,<4"
+keywords = ["langchain", "deepagents", "sandbox", "heaven", "ai-agents"]
+dependencies = ["deepagents>=0.7.43,<0.8", "heaven-sdk>=0.1.2,<0.2"]
+
+[project.urls]
+Homepage = "https://heaven.dev"
+Documentation = "https://github.com/heavendotdev/langchain-heaven#readme"
+Source = "https://github.com/heavendotdev/langchain-heaven"
+
+[project.entry-points."deepagents_code.sandbox_providers"]
+heaven = "langchain_heaven.provider:HeavenProvider"
+
+[dependency-groups]
+test = ["pytest>=9.1.1,<10", "pytest-asyncio", "pytest-timeout", "pytest-socket", "langchain-tests>=1.2.0", "ruff", "ty"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B", "I", "UP"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["error", "ignore:Core Pydantic V1 functionality isn't compatible:UserWarning"]
