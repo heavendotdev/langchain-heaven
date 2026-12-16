@@ -1,25 +1,25 @@
-# Heaven (heaven.dev) for Deep Agents
+# Heaven for Deep Agents
 
-Use a persistent Linux Computer in a Heaven pool for Deep Agents commands and filesystem tools. Install `langchain-heaven` alongside Deep Agents 0.7.x (0.7.43 or newer). Set `HEAVEN_API_KEY` in the host application.
+[Heaven](https://heaven.dev) provides fast, reliable, and cheap sandboxes for coding agents. Run shell commands and filesystem tools inside an isolated Linux VM.
 
-```sh
-pip install langchain-heaven
-```
+Install `pip install langchain-heaven` with Deep Agents 0.7.43 or later in the 0.7 series. Set `HEAVEN_API_KEY` in the host environment to a [project key](https://heaven.dev/docs/keys) with permission to create, inspect, cancel and delete sandboxes, execute jobs, read results and transfer files. Check the [project budget](https://heaven.dev/docs/spending) before running.
 
 ```python
 from deepagents import create_deep_agent
 from heaven import Heaven
 from langchain_heaven import HeavenSandbox
 
-with HeavenSandbox.create(client=Heaven(), pool="my-pool") as backend:
+with HeavenSandbox.create(client=Heaven(), size="small", seconds=600) as backend:
     agent = create_deep_agent(backend=backend)
     print(backend.execute("uname -s").output)
 ```
 
-Pass `organization` when needed. The context manager deletes the Computer it creates. To keep an existing Computer, use `HeavenSandbox(client=Heaven(), computer=computer_id)` with its immutable ID. The application then owns that Computer's lifecycle.
+The context manager deletes its temporary sandbox on exit. To keep an existing running sandbox, use `HeavenSandbox(sandbox=Heaven().sandboxes.connect(sandbox_id))`. Your application controls its lifetime. Disconnecting leaves it running until stopped or its run limit is reached.
 
-Transfers support absolute paths and binary files. The default Heaven image supplies the shell, GNU coreutils and Python 3 used by filesystem tools. The default command timeout is 30 minutes. An explicit zero uses Heaven's one-hour execution limit. The adapter retains the first 4 MiB of output and reports truncation. Async methods use the Deep Agents sync-to-thread implementations.
+## Upgrading from 0.1
 
-Deep Agents Code discovers the installed backend under `heaven`. Set `HEAVEN_POOL` (and `HEAVEN_ORGANIZATION` if needed), then use `dcode --sandbox heaven` from the same Python environment. Supplying an existing running Computer with `--sandbox-id` leaves its lifecycle with the application.
+Replace pool and organization options with a project key. Choose a size and an optional run limit in seconds. Supply absolute file paths under `/work`. Each transfer supports up to 1 MiB. Commands return combined output and a guest exit code. Heaven retains up to 96 KiB, so the adapter flags results at the limit as potentially truncated. Redirect longer logs to a file. Command timeouts default to 30 minutes. Zero disables the guest deadline and allows up to 61 minutes for the SDK wait. The sandbox run limit still applies.
+
+Deep Agents Code discovers the installed provider as `heaven`. Run `dcode --sandbox heaven` in the same Python environment for a session-owned sandbox or use `--sandbox-id` to borrow a running sandbox. Async methods use Deep Agents' sync-to-thread implementations.
 
 See the [Heaven SDK guide](https://heaven.dev/docs/sdks).
