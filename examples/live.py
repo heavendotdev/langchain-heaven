@@ -1,5 +1,6 @@
 """Create a project sandbox, run a command and verify a binary transfer."""
 
+import os
 from uuid import uuid4
 
 from heaven import Heaven
@@ -7,7 +8,7 @@ from heaven import Heaven
 from langchain_heaven import HeavenSandbox
 
 with HeavenSandbox.create(
-    client=Heaven(),
+    client=Heaven(api_key=os.environ["HEAVEN_API_KEY"].strip()),
     seconds=600,
     name=f"sbx-test-d-{uuid4().hex[:10]}",
 ) as sandbox:
