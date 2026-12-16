@@ -1,4 +1,3 @@
-import os
 from uuid import uuid4
 
 import pytest
@@ -12,17 +11,16 @@ from langchain_heaven import HeavenSandbox
 class TestHeavenStandard(SandboxIntegrationTests):
     @pytest.fixture(scope="class")
     def sandbox(self):
-        """Use one fresh Computer for the contract suite."""
+        """Use one fresh project sandbox for the contract suite."""
         with HeavenSandbox.create(
             client=Heaven(),
+            seconds=600,
             name="sbx-test-d-" + uuid4().hex[:10],
-            pool=os.environ["HEAVEN_POOL"],
-            organization=os.getenv("HEAVEN_ORGANIZATION"),
         ) as backend:
             # The standard suite invokes both python and python3. The default
             # image ships python3. Install an alias only in this disposable VM.
             alias = backend.execute(
-                "command -v python >/dev/null || sudo ln -s /usr/bin/python3 /usr/local/bin/python"
+                "command -v python >/dev/null || ln -s /usr/bin/python3 /usr/local/bin/python"
             )
             assert alias.exit_code == 0
             yield backend

@@ -1,8 +1,7 @@
-"""Run Deep Agents shell and filesystem tools on a Heaven Computer."""
+"""Run Deep Agents shell and filesystem tools on a Heaven project sandbox."""
 
 from __future__ import annotations
 
-import io
 import posixpath
 import shlex
 from collections.abc import Generator
@@ -15,9 +14,16 @@ from deepagents.backends.protocol import (
     FileUploadResponse,
 )
 from deepagents.backends.sandbox import BaseSandbox
-from heaven import DeniedError, Heaven, HeavenError, InvalidError, NotFoundError
+from heaven import (
+    DeniedError,
+    Heaven,
+    HeavenError,
+    InvalidError,
+    NotFoundError,
+    Sandbox,
+)
 
-_OUTPUT_LIMIT = 4 * 1024 * 1024
+_OUTPUT_LIMIT = 96 * 1024
 
 
 def _file_error(exc: HeavenError) -> str:
@@ -30,53 +36,53 @@ def _file_error(exc: HeavenError) -> str:
     return str(exc)
 
 
-def _delete_computer(client: Heaven, computer: str) -> None:
-    removed = client.computers.delete(computer).results[0]
-    if removed.error and not isinstance(removed.error, NotFoundError):
-        raise removed.error
-    if removed.operation:
-        op = client.operations.wait(removed.operation)
-        if not op.ok:
-            raise RuntimeError(op.message or f"Delete ended in state {op.state}")
-    elif not isinstance(removed.error, NotFoundError):
-        raise RuntimeError("Deletion returned no operation.")
-
-
-def _create_computer(
-    client: Heaven, pool: str, name: str | None, organization: str | None
-) -> str:
-    result = client.computers.create(
-        name or f"deepagents-{uuid4().hex[:12]}",
-        pool=pool,
-        organization=organization,
-    )
-    computer = result.operation.computer_id
-    if not computer:
-        raise RuntimeError("Creation returned no Computer ID.")
+def _discard(client: Heaven, box: Sandbox) -> None:
+    """Release only the accepted request, even if scheduling beats cancellation."""
     try:
-        op = client.operations.wait(result.operation)
-        if not op.ok:
-            raise RuntimeError(op.message or f"Create ended in state {op.state}")
-        return computer
+        if box.phase == "queued":
+            try:
+                box.cancel()
+                return
+            except HeavenError as error:
+                if error.status != 409:
+                    raise
+                box = client.sandboxes.ticket(box.ticket)
+        if box.phase != "closed" or box.persistence:
+            box.delete()
+    except NotFoundError:
+        pass
+
+
+def _create(
+    client: Heaven,
+    name: str | None = None,
+    size: str | None = None,
+    seconds: int | None = None,
+) -> Sandbox:
+    box = client.sandboxes.create(
+        name or f"deepagents-{uuid4().hex[:12]}", size=size, seconds=seconds, wait=False
+    )
+    try:
+        return box.wait()
     except BaseException:
-        _delete_computer(client, computer)
+        _discard(client, box)
         raise
 
 
 class HeavenSandbox(BaseSandbox):
-    """Bind to a running Computer by ID, or provision one with `create`."""
+    """Borrow a running sandbox, or own one for the duration of create()."""
 
     enable_capture_offload = True
 
-    def __init__(self, *, client: Heaven, computer: str, timeout: int = 1800) -> None:
-        self._client = client
-        self._computer = computer
+    def __init__(self, *, sandbox: Sandbox, timeout: int = 1800) -> None:
+        if sandbox.phase != "running":
+            raise ValueError(f"Sandbox is {sandbox.phase}. Start it before connecting.")
+        self._box = sandbox
         self._timeout = timeout
 
     @property
     def id(self) -> str:
-        """The reference used for shell and file operations."""
-        return self._computer
+        return self._box.id
 
     @classmethod
     @contextmanager
@@ -84,39 +90,32 @@ class HeavenSandbox(BaseSandbox):
         cls,
         *,
         client: Heaven,
-        pool: str,
         name: str | None = None,
-        organization: str | None = None,
+        size: str | None = None,
+        seconds: int | None = None,
     ) -> Generator[HeavenSandbox, None, None]:
-        """Create a Computer and delete that exact Computer on context exit."""
-        computer = _create_computer(client, pool, name, organization)
+        """Create a temporary sandbox and discard it on context exit."""
+        box = _create(client, name, size, seconds)
         try:
-            yield cls(client=client, computer=computer)
+            yield cls(sandbox=box)
         finally:
-            _delete_computer(client, computer)
+            _discard(client, box)
 
     def execute(self, command: str, *, timeout: int | None = None) -> ExecuteResponse:
         """Collect interleaved output and the guest exit status."""
         seconds = self._timeout if timeout is None else timeout
-        if seconds < 0:
+        if type(seconds) is not int or seconds < 0:
             raise ValueError("timeout must be nonnegative")
         # Enforce shorter deadlines in the guest and leave time for the exit frame.
         if seconds:
             command = f"timeout -k 1s {seconds}s sh -c {shlex.quote(command)}"
-        output = bytearray()
-        truncated = False
-        with self._client.exec_stream(
-            self.id, command, timeout=min(seconds + 5, 3660) if seconds else 3660
-        ) as run:
-            for chunk in run:
-                remaining = _OUTPUT_LIMIT - len(output)
-                output.extend(chunk.data[:remaining])
-                truncated |= len(chunk.data) > remaining
-            return ExecuteResponse(
-                output=output.decode(errors="replace"),
-                exit_code=run.exit_code,
-                truncated=truncated,
-            )
+        job = self._box.exec(command, timeout=seconds + 5 if seconds else 3660)
+        # At the retention boundary the result can omit the middle of the log.
+        return ExecuteResponse(
+            output=job.text,
+            exit_code=job.exit_code,
+            truncated=len(job.output) >= _OUTPUT_LIMIT,
+        )
 
     def upload_files(self, files: list[tuple[str, bytes]]) -> list[FileUploadResponse]:
         """Create parent directories and return one result per input file."""
@@ -132,7 +131,7 @@ class HeavenSandbox(BaseSandbox):
                     if prepared.exit_code:
                         error = prepared.output.strip() or "invalid_path"
                     else:
-                        self._client.files.upload(self.id, path, data)
+                        self._box.write_file(path, data)
                 except HeavenError as exc:
                     error = _file_error(exc)
             results.append(FileUploadResponse(path=path, error=error))
@@ -148,9 +147,7 @@ class HeavenSandbox(BaseSandbox):
                 error = "invalid_path"
             else:
                 try:
-                    target = io.BytesIO()
-                    self._client.files.download(self.id, path, target)
-                    content = target.getvalue()
+                    content = self._box.read_file(path)
                 except HeavenError as exc:
                     error = _file_error(exc)
             results.append(
