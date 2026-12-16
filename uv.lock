@@ -491,11 +491,11 @@ wheels = [
 
 [[package]]
 name = "heaven-sdk"
-version = "0.6.0"
+version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/9b/9d/63261c9809dc54b0cff5f715ae072e9f34c4f4c3715b5dd2c7336505e3ad/heaven_sdk-0.6.0.tar.gz", hash = "sha256:e496fd13226c74bb3a11f0b85a038e76a92953d8424f5a29b861a6b3d9cae11b", size = 68567, upload-time = "2026-12-15T18:30:35.856Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/73/a5/969d9facb6630db237f19d00e1073ca999b6f683889634897bd58c10fa80/heaven_sdk-0.7.0.tar.gz", hash = "sha256:85893897ffc41b33d4bd18039f5cba84483d7bcf96e24d4c5aa39355d7db3705", size = 71294, upload-time = "2026-12-16T15:52:16.136Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0e/f3/5d5f4253d616ab13eedcf0f2efee4a8297691cf32b5cf9eb9de3180d2b44/heaven_sdk-0.6.0-py3-none-any.whl", hash = "sha256:e6c1ce8b8a07299420e9d5b1ebbb22269be129f2a734b960e4c0fdcaed0b3722", size = 45226, upload-time = "2026-12-15T18:30:34.756Z" },
+    { url = "https://files.pythonhosted.org/packages/85/b9/299e7415781a4f94c16f3053e4723fc32a89342c32535018e744b594f463/heaven_sdk-0.7.0-py3-none-any.whl", hash = "sha256:a97bc402601fa7cb531165288448f692a81f5068aa709424b48624bd97e3fade", size = 46759, upload-time = "2026-12-16T15:52:15.364Z" },
 ]
 
 [[package]]
@@ -784,7 +784,7 @@ wheels = [
 
 [[package]]
 name = "langchain-heaven"
-version = "0.2.0"
+version = "0.2.1"
 source = { editable = "." }
 dependencies = [
     { name = "deepagents" },
@@ -805,7 +805,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "deepagents", specifier = ">=0.7.43,<0.8" },
-    { name = "heaven-sdk", specifier = ">=0.6.0,<0.7" },
+    { name = "heaven-sdk", specifier = ">=0.6.0,<0.8" },
 ]
 
 [package.metadata.requires-dev]

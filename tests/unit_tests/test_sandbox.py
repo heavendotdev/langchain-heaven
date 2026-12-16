@@ -4,6 +4,28 @@ import pytest
 from heaven import HeavenError, NotFoundError, Sandbox
 
 from langchain_heaven import HeavenSandbox
+from langchain_heaven.sandbox import _client_from_env
+
+
+@pytest.mark.parametrize("key", [None, "", " \t "])
+def test_provider_requires_key_before_constructing_client(monkeypatch, key):
+    if key is None:
+        monkeypatch.delenv("HEAVEN_API_KEY", raising=False)
+    else:
+        monkeypatch.setenv("HEAVEN_API_KEY", key)
+    constructor = MagicMock()
+    monkeypatch.setattr("langchain_heaven.sandbox.Heaven", constructor)
+    with pytest.raises(ValueError, match="HEAVEN_API_KEY"):
+        _client_from_env()
+    constructor.assert_not_called()
+
+
+def test_provider_passes_key_explicitly(monkeypatch):
+    monkeypatch.setenv("HEAVEN_API_KEY", "test")
+    constructor = MagicMock()
+    monkeypatch.setattr("langchain_heaven.sandbox.Heaven", constructor)
+    assert _client_from_env() is constructor.return_value
+    constructor.assert_called_once_with(api_key="test")
 
 
 def running():

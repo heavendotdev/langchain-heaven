@@ -5,9 +5,9 @@ from deepagents_code.integrations.sandbox_provider import (  # ty: ignore[import
     SandboxProvider,
     SandboxProviderMetadata,
 )
-from heaven import Heaven, NotFoundError
+from heaven import NotFoundError
 
-from langchain_heaven.sandbox import HeavenSandbox, _create, _discard
+from langchain_heaven.sandbox import HeavenSandbox, _client_from_env, _create, _discard
 
 
 class HeavenProvider(SandboxProvider):
@@ -24,7 +24,7 @@ class HeavenProvider(SandboxProvider):
             raise ValueError(
                 f"Unsupported Heaven provider options: {', '.join(sorted(kwargs))}"
             )
-        client = Heaven()
+        client = _client_from_env()
         if sandbox_id is not None:
             try:
                 details = client.sandboxes.connect(sandbox_id)
@@ -38,7 +38,7 @@ class HeavenProvider(SandboxProvider):
             raise ValueError(
                 f"Unsupported Heaven provider options: {', '.join(sorted(kwargs))}"
             )
-        client = Heaven()
+        client = _client_from_env()
         try:
             box = client.sandboxes.connect(sandbox_id)
         except NotFoundError:

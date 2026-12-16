@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import posixpath
 import shlex
 from collections.abc import Generator
@@ -24,6 +25,14 @@ from heaven import (
 )
 
 _OUTPUT_LIMIT = 96 * 1024
+
+
+def _client_from_env() -> Heaven:
+    """Keep automated sessions independent of any saved CLI login."""
+    key = os.environ.get("HEAVEN_API_KEY", "").strip()
+    if not key:
+        raise ValueError("Set HEAVEN_API_KEY to a project key.")
+    return Heaven(api_key=key)
 
 
 def _file_error(exc: HeavenError) -> str:

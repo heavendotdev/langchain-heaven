@@ -1,3 +1,4 @@
+import os
 from uuid import uuid4
 
 import pytest
@@ -13,7 +14,7 @@ class TestHeavenStandard(SandboxIntegrationTests):
     def sandbox(self):
         """Use one fresh project sandbox for the contract suite."""
         with HeavenSandbox.create(
-            client=Heaven(),
+            client=Heaven(api_key=os.environ["HEAVEN_API_KEY"].strip()),
             seconds=600,
             name="sbx-test-d-" + uuid4().hex[:10],
         ) as backend:
