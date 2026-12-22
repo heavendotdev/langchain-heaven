@@ -15,16 +15,7 @@ from deepagents.backends.protocol import (
     FileUploadResponse,
 )
 from deepagents.backends.sandbox import BaseSandbox
-from heaven import (
-    DeniedError,
-    Heaven,
-    HeavenError,
-    InvalidError,
-    NotFoundError,
-    Sandbox,
-)
-
-_OUTPUT_LIMIT = 96 * 1024
+from heaven import Heaven, HeavenError, Sandbox
 
 
 def _client_from_env() -> Heaven:
@@ -36,30 +27,13 @@ def _client_from_env() -> Heaven:
 
 
 def _file_error(exc: HeavenError) -> str:
-    if isinstance(exc, NotFoundError):
+    if exc.code == "not_found":
         return "file_not_found"
-    if isinstance(exc, DeniedError):
+    if exc.code in ("permission_missing", "forbidden"):
         return "permission_denied"
-    if isinstance(exc, InvalidError):
+    if exc.code == "invalid_request":
         return "invalid_path"
     return str(exc)
-
-
-def _discard(client: Heaven, box: Sandbox) -> None:
-    """Release only the accepted request, even if scheduling beats cancellation."""
-    try:
-        if box.phase == "queued":
-            try:
-                box.cancel()
-                return
-            except HeavenError as error:
-                if error.status != 409:
-                    raise
-                box = client.sandboxes.ticket(box.ticket)
-        if box.phase != "closed" or box.persistence:
-            box.delete()
-    except NotFoundError:
-        pass
 
 
 def _create(
@@ -68,14 +42,10 @@ def _create(
     size: str | None = None,
     seconds: int | None = None,
 ) -> Sandbox:
-    box = client.sandboxes.create(
-        name or f"deepagents-{uuid4().hex[:12]}", size=size, seconds=seconds, wait=False
+    """Wait for a new sandbox. The SDK deletes one that does not start."""
+    return client.sandboxes.create(
+        name or f"deepagents-{uuid4().hex[:12]}", size=size, stop_after_seconds=seconds
     )
-    try:
-        return box.wait()
-    except BaseException:
-        _discard(client, box)
-        raise
 
 
 class HeavenSandbox(BaseSandbox):
@@ -84,8 +54,8 @@ class HeavenSandbox(BaseSandbox):
     enable_capture_offload = True
 
     def __init__(self, *, sandbox: Sandbox, timeout: int = 1800) -> None:
-        if sandbox.phase != "running":
-            raise ValueError(f"Sandbox is {sandbox.phase}. Start it before connecting.")
+        if sandbox.state != "running":
+            raise ValueError(f"Sandbox is {sandbox.state}. Start it before connecting.")
         self._box = sandbox
         self._timeout = timeout
 
@@ -104,11 +74,8 @@ class HeavenSandbox(BaseSandbox):
         seconds: int | None = None,
     ) -> Generator[HeavenSandbox, None, None]:
         """Create a temporary sandbox and discard it on context exit."""
-        box = _create(client, name, size, seconds)
-        try:
+        with _create(client, name, size, seconds) as box:
             yield cls(sandbox=box)
-        finally:
-            _discard(client, box)
 
     def execute(self, command: str, *, timeout: int | None = None) -> ExecuteResponse:
         """Collect interleaved output and the guest exit status."""
@@ -118,12 +85,12 @@ class HeavenSandbox(BaseSandbox):
         # Enforce shorter deadlines in the guest and leave time for the exit frame.
         if seconds:
             command = f"timeout -k 1s {seconds}s sh -c {shlex.quote(command)}"
-        job = self._box.exec(command, timeout=seconds + 5 if seconds else 3660)
-        # At the retention boundary the result can omit the middle of the log.
+        # One stream, in the order it was written.
+        job = self._box.exec(
+            f"exec 2>&1\n{command}", timeout=seconds + 5 if seconds else 3660
+        )
         return ExecuteResponse(
-            output=job.text,
-            exit_code=job.exit_code,
-            truncated=len(job.output) >= _OUTPUT_LIMIT,
+            output=job.stdout, exit_code=job.exit_code, truncated=job.truncated
         )
 
     def upload_files(self, files: list[tuple[str, bytes]]) -> list[FileUploadResponse]:
@@ -146,6 +113,14 @@ class HeavenSandbox(BaseSandbox):
             results.append(FileUploadResponse(path=path, error=error))
         return results
 
+    def _missing(self, path: str) -> str | None:
+        """Heaven does not say why it cannot read a path, so look at it."""
+        quoted = shlex.quote(path)
+        look = self._box.exec(
+            f"test -e {quoted} || exit 3; test ! -d {quoted} || exit 4"
+        )
+        return {3: "file_not_found", 4: "is_directory"}.get(look.exit_code or 0)
+
     def download_files(self, paths: list[str]) -> list[FileDownloadResponse]:
         """Read bytes in input order, preserving individual transfer errors."""
         results = []
@@ -159,6 +134,8 @@ class HeavenSandbox(BaseSandbox):
                     content = self._box.read_file(path)
                 except HeavenError as exc:
                     error = _file_error(exc)
+                    if exc.code == "file_refused":
+                        error = self._missing(path) or error
             results.append(
                 FileDownloadResponse(path=path, content=content, error=error)
             )

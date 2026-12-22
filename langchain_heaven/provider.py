@@ -5,9 +5,9 @@ from deepagents_code.integrations.sandbox_provider import (  # ty: ignore[import
     SandboxProvider,
     SandboxProviderMetadata,
 )
-from heaven import NotFoundError
+from heaven import HeavenError
 
-from langchain_heaven.sandbox import HeavenSandbox, _client_from_env, _create, _discard
+from langchain_heaven.sandbox import HeavenSandbox, _client_from_env, _create
 
 
 class HeavenProvider(SandboxProvider):
@@ -27,8 +27,10 @@ class HeavenProvider(SandboxProvider):
         client = _client_from_env()
         if sandbox_id is not None:
             try:
-                details = client.sandboxes.connect(sandbox_id)
-            except NotFoundError as exc:
+                details = client.sandboxes.get(sandbox_id)
+            except HeavenError as exc:
+                if exc.code != "not_found":
+                    raise
                 raise SandboxNotFoundError(sandbox_id) from exc
             return HeavenSandbox(sandbox=details)
         return HeavenSandbox(sandbox=_create(client))
@@ -40,9 +42,11 @@ class HeavenProvider(SandboxProvider):
             )
         client = _client_from_env()
         try:
-            box = client.sandboxes.connect(sandbox_id)
-        except NotFoundError:
+            box = client.sandboxes.get(sandbox_id)
+        except HeavenError as exc:
+            if exc.code != "not_found":
+                raise
             return
         if box.id != sandbox_id:
             raise ValueError("Delete requires a stable sandbox ID.")
-        _discard(client, box)
+        box.delete()

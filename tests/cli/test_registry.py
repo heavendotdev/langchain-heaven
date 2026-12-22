@@ -17,21 +17,21 @@ def test_installed_provider_is_discovered():
 
 def test_cli_leaves_an_attached_sandbox_alone():
     with patch("langchain_heaven.provider.Heaven") as client:
-        client.return_value.sandboxes.connect.return_value = MagicMock(
-            id="owned-id", phase="running"
+        client.return_value.sandboxes.get.return_value = MagicMock(
+            id="owned-id", state="running"
         )
         with create_sandbox("heaven", sandbox_id="my-project") as backend:
             assert backend.id == "owned-id"
-        client.return_value.sandboxes.connect.return_value.delete.assert_not_called()
+        client.return_value.sandboxes.get.return_value.delete.assert_not_called()
 
 
 def test_cli_deletes_the_sandbox_it_provisions():
     with patch("langchain_heaven.provider.Heaven") as client_type:
         api = client_type.return_value.sandboxes
-        box = MagicMock(id="new-id", phase="running")
-        api.create.return_value.wait.return_value = box
-        api.connect.return_value = box
+        box = MagicMock(id="new-id", state="running")
+        api.create.return_value = box
+        api.get.return_value = box
         with create_sandbox("heaven") as backend:
             assert backend.id == "new-id"
-        api.connect.assert_called_once_with("new-id")
+        api.get.assert_called_once_with("new-id")
         box.delete.assert_called_once_with()

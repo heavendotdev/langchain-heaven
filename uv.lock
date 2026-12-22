@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11, <4"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -74,7 +74,7 @@ name = "cffi"
 version = "2.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "pycparser", marker = "(python_full_version < '3.14' and implementation_name != 'PyPy') or (implementation_name != 'PyPy' and platform_python_implementation != 'PyPy')" },
+    { name = "pycparser", marker = "implementation_name != 'PyPy'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz", hash = "sha256:dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be", size = 530807, upload-time = "2026-08-03T21:21:18.939Z" }
 wheels = [
@@ -491,11 +491,11 @@ wheels = [
 
 [[package]]
 name = "heaven-sdk"
-version = "0.7.0"
+version = "0.11.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/73/a5/969d9facb6630db237f19d00e1073ca999b6f683889634897bd58c10fa80/heaven_sdk-0.7.0.tar.gz", hash = "sha256:85893897ffc41b33d4bd18039f5cba84483d7bcf96e24d4c5aa39355d7db3705", size = 71294, upload-time = "2026-12-16T15:52:16.136Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/34/a4/52603f068ef2219e69f8438c7ed8083cc59ac03fe3e4af482027b11f598b/heaven_sdk-0.11.0.tar.gz", hash = "sha256:073ce815a60d636b19222d14d60f53ee0cae95a213d23600439615f8623a802c", size = 46111, upload-time = "2026-12-22T19:06:49.006Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/85/b9/299e7415781a4f94c16f3053e4723fc32a89342c32535018e744b594f463/heaven_sdk-0.7.0-py3-none-any.whl", hash = "sha256:a97bc402601fa7cb531165288448f692a81f5068aa709424b48624bd97e3fade", size = 46759, upload-time = "2026-12-16T15:52:15.364Z" },
+    { url = "https://files.pythonhosted.org/packages/22/0b/b545ee54e291e2bb47337862b40abc640e9c3b8be0c111bfa1e08a4fdd37/heaven_sdk-0.11.0-py3-none-any.whl", hash = "sha256:7f1ad97c7da8aaacd8c78fbf02f3e93f47a2f373fe53882b27453164693213aa", size = 35266, upload-time = "2026-12-22T19:06:48.179Z" },
 ]
 
 [[package]]
@@ -784,7 +784,7 @@ wheels = [
 
 [[package]]
 name = "langchain-heaven"
-version = "0.2.1"
+version = "0.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "deepagents" },
@@ -805,7 +805,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "deepagents", specifier = ">=0.7.43,<0.8" },
-    { name = "heaven-sdk", specifier = ">=0.6.0,<0.8" },
+    { name = "heaven-sdk", specifier = ">=0.11.0,<0.12" },
 ]
 
 [package.metadata.requires-dev]
