@@ -1,6 +1,6 @@
 # Heaven for Deep Agents
 
-[Heaven](https://heaven.dev) provides fast, reliable, and cheap sandboxes for coding agents. Run shell commands and filesystem tools inside an isolated Linux VM.
+[Heaven](https://heaven.dev) provides fast, cheap, and reliable sandboxes for coding agents. Run shell commands and filesystem tools inside an isolated Linux VM.
 
 Install `pip install langchain-heaven` with Deep Agents 0.7.43 or later in the 0.7 series. It installs Heaven SDK 0.11. Set `HEAVEN_API_KEY` in the host environment to a [project key](https://heaven.dev/docs/keys) with permission to create, inspect, cancel and delete sandboxes, execute jobs, read results and transfer files. Check the [project budget](https://heaven.dev/docs/spending) before running.
 
